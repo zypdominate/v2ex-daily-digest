@@ -1,0 +1,13 @@
+# 本地数据：含帖子正文全文（topics.json）与 API 缓存，绝不提交
+data/
+
+# 本地环境变量
+.env
+.env.*
+
+# 本地临时试跑
+temp/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
