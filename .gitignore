@@ -8,6 +8,7 @@ data/
 # 本地临时试跑
 temp/
 
-# Python 缓存
+# Python / 工具缓存
 __pycache__/
 *.py[cod]
+.ruff_cache/
