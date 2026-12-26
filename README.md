@@ -9,15 +9,13 @@
 ## 你在 GitHub 上要做的 4 步
 
 1. **新建公开仓库**：仓库名随意，例如 `v2ex-daily-digest`。公开仓库才能免费用 GitHub Pages（Pages 站点永远是公开的）。
-2. **推送本目录到 `main` 分支**：
+2. **推送本目录到 `main` 分支**：本地已初始化并完成了首次提交，直接关联远端推送即可：
    ```bash
    cd v2ex-daily-digest
-   git init -b main
-   git add .
-   git commit -m "init: V2EX daily digest"
    git remote add origin https://github.com/<你的用户名>/v2ex-daily-digest.git
    git push -u origin main
    ```
+   若是从零新建的副本，先执行 `git init -b main && git add . && git commit -m "init"` 再推送。
 3. **配置 3 个 Secrets**：仓库 → `Settings` → `Secrets and variables` → `Actions` → `New repository secret`：
 
    | Name | 说明 |
