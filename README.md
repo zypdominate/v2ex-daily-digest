@@ -12,7 +12,7 @@
 2. **推送本目录到 `main` 分支**：本地已初始化并完成了首次提交，直接关联远端推送即可：
    ```bash
    cd v2ex-daily-digest
-   git remote add origin https://github.com/<你的用户名>/v2ex-daily-digest.git
+   git remote add origin https://github.com/<你的用  户名>/v2ex-daily-digest.git
    git push -u origin main
    ```
    若是从零新建的副本，先执行 `git init -b main && git add . && git commit -m "init"` 再推送。
@@ -25,9 +25,9 @@
    | `MODEL_NAME` | 模型名，例如 `deepseek-chat` |
 
    本地运行时脚本同时兼容 `MIDSCENE_MODEL_*` 命名，方便复用已有的 `.env`。
-4. **开启 Pages**：仓库 → `Settings` → `Pages` → `Build and deployment` → Source 选 `Deploy from a branch`，Branch 选 `main`、目录选 `/ (root)` → Save。
+4. **开启 Pages**：仓库 → `Settings` → `Pages` → `Build and deployment` → Source 选 `Deploy from a branch`，Branch 选 `main`、目录选 **`/site`** → Save。
 
-   如果想让站点挂在子路径下，可以把本工程放进仓库子目录，或把 `site/` 的内容移到 `docs/` 并选 `/docs`。按上面的默认配置，访问地址是 `https://<你的用户名>.github.io/<仓库名>/`。
+   站点文件在 `site/` 子目录下，**必须选 `/site`**。若误选 `/ (root)`，根路径会显示 README 而不是索引页，所有地址都要多带一段 `/site/` 前缀。按 `/site` 配置，访问地址是 `https://<你的用户名>.github.io/<仓库名>/`，单篇报告是 `https://<你的用户名>.github.io/<仓库名>/<日期>/report.html`。
 
 配置完成后，点击 `Actions` → `V2EX Daily Digest` → `Run workflow` 先手动跑一次，确认绿色通过、页面能打开，之后就每天自动更新，本机可以关机。
 
