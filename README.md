@@ -6,15 +6,33 @@
 - 本地数据：`data/`（含 `topics.json` 帖子正文全文与 API 缓存，已在 `.gitignore` 中排除）
 - 定时工作流：`.github/workflows/daily.yml`（每天北京时间 00:10 汇总昨天，也可在 Actions 页面手动触发）
 
-## 本地运行
+## 仅本地运行（不部署 GitHub）
+
+不需要 GitHub 仓库、Actions 或 Pages，只要 Python 3.10+ 和一个 OpenAI 兼容的模型接口。
+
+**1. 安装依赖**
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env   # 填入 3 个模型变量
-python generate.py
 ```
 
-常用参数：
+**2. 配置模型**
+
+```bash
+cp .env.example .env
+```
+
+在 `.env` 中填入三项：
+
+| 变量 | 示例 |
+| --- | --- |
+| `MODEL_BASE_URL` | `https://api.deepseek.com/v1` |
+| `MODEL_API_KEY` | 你的 API Key |
+| `MODEL_NAME` | `deepseek-chat` |
+
+脚本启动时自动读取当前目录下的 `.env`，**已存在的环境变量优先**（可直接用 `export` / `set` 覆盖）；同时兼容 `MIDSCENE_MODEL_*` 命名。只抓取不打分时无需配置模型，加 `--no-ai` 即可。
+
+**3. 生成报告**
 
 ```bash
 python generate.py                          # 默认汇总「昨天」整天（北京时间）
@@ -25,11 +43,12 @@ python generate.py --nodes python,create    # 只看指定节点
 python generate.py --site /tmp/site         # 指定站点输出目录
 ```
 
-模型配置读取 `MODEL_BASE_URL` / `MODEL_API_KEY` / `MODEL_NAME`，同时兼容 `MIDSCENE_MODEL_*`。
+产物分两处：
 
-## 文档
+- `site/<日期>/report.html`、`report.md` 与 `site/index.html` —— 报告与索引，可直接在浏览器打开；
+- `data/<日期>/cache/`、`data/topics.json` —— API 原始响应与含帖子正文全文的结构化数据，仅供本地分析，已被 `.gitignore` 排除。
 
-- [DEPLOY.md](DEPLOY.md)：在 GitHub 上配置仓库、Secrets 与 Pages 的操作清单。
+如需每天自动在云端生成并发布到 GitHub Pages，见 [DEPLOY.md](DEPLOY.md)。
 
 ## 合规说明
 

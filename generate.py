@@ -118,6 +118,20 @@ OVERVIEW_PROMPT = """下面是今天精选的 V2EX 主题摘要（JSON 数组）
 {payload}"""
 
 
+def load_dotenv(path: Path = Path(".env")) -> None:
+    """把 .env 的键值载入 os.environ，已存在的真实环境变量优先。"""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key:
+            os.environ.setdefault(key, value.strip().strip('"').strip("'"))
+
+
 @dataclass
 class ModelConfig:
     base_url: str
@@ -508,6 +522,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    load_dotenv()
     nodes = [n.strip() for n in args.nodes.split(",") if n.strip()] if args.nodes else list(NODE_WEIGHTS)
     now_ts = int(time.time())
     if args.hours is None:
