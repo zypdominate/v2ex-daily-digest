@@ -428,8 +428,15 @@ def render_html(topics: list[Topic], all_topics: list[Topic], overview: list[str
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>V2EX 每日精选 · {esc(meta['date'])}</title>
 <style>
+html{{scroll-behavior:smooth}}
 body{{font-family:-apple-system,"Segoe UI","PingFang SC",sans-serif;margin:0 auto;max-width:880px;padding:24px;color:#222;line-height:1.6}}
 h1{{font-size:22px;margin:0 0 8px}}
+.nav{{margin-bottom:14px}}
+.nav a{{font-size:13px;color:#1a5fb4;text-decoration:none}}
+.nav a:hover{{text-decoration:underline}}
+.to-top{{position:fixed;right:20px;bottom:20px;width:38px;height:38px;line-height:36px;text-align:center;border:1px solid #ddd;border-radius:50%;background:#fff;color:#1a5fb4;text-decoration:none;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.08)}}
+.to-top:hover{{background:#f5f8ff}}
+.foot a{{color:#1a5fb4;text-decoration:none;margin-left:12px}}
 h3{{font-size:16px;margin:28px 0 8px;padding-left:8px;border-left:3px solid #333}}
 .sub{{color:#666;font-size:13px;margin-bottom:16px}}
 .card{{border:1px solid #e5e5e5;border-radius:8px;padding:12px 14px;margin-bottom:10px}}
@@ -446,15 +453,17 @@ table{{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}}
 th,td{{border:1px solid #e5e5e5;padding:6px 8px;text-align:left}}
 th{{background:#fafafa}}
 td a{{color:#1a5fb4;text-decoration:none}}
-@media (prefers-color-scheme:dark){{body{{background:#1b1b1b;color:#e0e0e0}}.card,th,td{{border-color:#3a3a3a}}th{{background:#262626}}.card>a,td a{{color:#7ab0ff}}.sub,.meta,.reason,.foot{{color:#9a9a9a}}}}
-</style></head><body>
+@media (prefers-color-scheme:dark){{body{{background:#1b1b1b;color:#e0e0e0}}.card,th,td{{border-color:#3a3a3a}}th{{background:#262626}}.card>a,td a,.nav a,.foot a,.to-top{{color:#7ab0ff}}.to-top{{background:#262626;border-color:#3a3a3a}}.to-top:hover{{background:#303030}}.sub,.meta,.reason,.foot{{color:#9a9a9a}}}}
+</style></head><body id="top">
+<nav class="nav"><a href="../index.html">← 返回每日精选</a></nav>
 <h1>V2EX 每日精选 · {esc(meta['date'])}</h1>
 <div class="sub">时间窗 {meta['window']}　候选 {len(all_topics)} 条　AI 评分 {meta['scored']} 条　精选 {len(topics)} 条　API 请求 {meta['calls']} 次（缓存命中 {meta['cache_hits']}）　{esc(nodes)}</div>
 {f'<h3>今日看点</h3><ul>{points}</ul>' if points else ''}
 {''.join(sections)}
 <h3>全部候选（{len(all_topics)}）</h3>
 <table><thead><tr><th>标题</th><th>节点</th><th>回复</th><th>评分</th><th>时间</th></tr></thead><tbody>{rows}</tbody></table>
-<p class="foot">{esc(SOURCE_NOTE)}</p>
+<p class="foot">{esc(SOURCE_NOTE)}<a href="#top">↑ 回到顶部</a></p>
+<a class="to-top" href="#top" title="回到顶部" aria-label="回到顶部">↑</a>
 </body></html>
 """
 
