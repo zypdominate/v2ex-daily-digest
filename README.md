@@ -6,31 +6,6 @@
 - 本地数据：`data/`（含 `topics.json` 帖子正文全文与 API 缓存，已在 `.gitignore` 中排除）
 - 定时工作流：`.github/workflows/daily.yml`（每天北京时间 00:10 汇总昨天，也可在 Actions 页面手动触发）
 
-## 你在 GitHub 上要做的 4 步
-
-1. **新建公开仓库**：仓库名随意，例如 `v2ex-daily-digest`。公开仓库才能免费用 GitHub Pages（Pages 站点永远是公开的）。
-2. **推送本目录到 `main` 分支**：本地已初始化并完成了首次提交，直接关联远端推送即可：
-   ```bash
-   cd v2ex-daily-digest
-   git remote add origin https://github.com/<你的用户名>/v2ex-daily-digest.git
-   git push -u origin main
-   ```
-   若是从零新建的副本，先执行 `git init -b main && git add . && git commit -m "init"` 再推送。
-3. **配置 3 个 Secrets**：仓库 → `Settings` → `Secrets and variables` → `Actions` → `New repository secret`：
-
-   | Name | 说明 |
-   | --- | --- |
-   | `MODEL_BASE_URL` | OpenAI 兼容接口地址，例如 `https://api.deepseek.com/v1` |
-   | `MODEL_API_KEY` | 模型 API Key |
-   | `MODEL_NAME` | 模型名，例如 `deepseek-chat` |
-
-   本地运行时脚本同时兼容 `MIDSCENE_MODEL_*` 命名，方便复用已有的 `.env`。
-4. **开启 Pages**：仓库 → `Settings` → `Pages` → `Build and deployment` → Source 选 `Deploy from a branch`，Branch 选 `main`、目录保持默认 `/ (root)` → Save。
-
-   站点文件在 `site/` 子目录下，Pages 以仓库根发布时，访问地址是 `https://<你的用户名>.github.io/<仓库名>/site/`，单篇报告是 `https://<你的用户名>.github.io/<仓库名>/site/<日期>/report.html`。仓库根目录的 `index.html` 不存在，根路径会显示 README 渲染页，从 `/site/` 进入即可；若想让根路径直接是站点首页，可在 Pages 目录选项中自定义选 `/site`（若 UI 提供该选项）。
-
-配置完成后，点击 `Actions` → `V2EX Daily Digest` → `Run workflow` 先手动跑一次，确认绿色通过、页面能打开，之后就每天自动更新，本机可以关机。
-
 ## 本地运行
 
 ```bash
@@ -49,6 +24,12 @@ python generate.py --hours 48 --top 25      # 滚动窗口模式（手动探索�
 python generate.py --nodes python,create    # 只看指定节点
 python generate.py --site /tmp/site         # 指定站点输出目录
 ```
+
+模型配置读取 `MODEL_BASE_URL` / `MODEL_API_KEY` / `MODEL_NAME`，同时兼容 `MIDSCENE_MODEL_*`。
+
+## 文档
+
+- [DEPLOY.md](DEPLOY.md)：在 GitHub 上配置仓库、Secrets 与 Pages 的操作清单。
 
 ## 合规说明
 
