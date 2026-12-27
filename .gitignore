@@ -12,3 +12,4 @@ temp/
 __pycache__/
 *.py[cod]
 .ruff_cache/
+.idea/

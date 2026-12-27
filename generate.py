@@ -2,9 +2,10 @@
 
 用法::
 
-    python generate.py                       # 生成到 ./site（可公开发布）与 ./data（本地数据）
+    python generate.py                       # 默认汇总「昨天」整天（北京时间）
+    python generate.py --day 2026-12-27      # 指定某一整天
     python generate.py --no-ai               # 只抓取排序，不调用 AI
-    python generate.py --hours 48 --top 25   # 放宽时间窗 / 多给几条
+    python generate.py --hours 48 --top 25   # 滚动窗口模式（手动探索用）
     python generate.py --site /path/to/site  # 指定站点输出目录
 
 环境变量（AI 打分必需，OpenAI 兼容接口）::
@@ -29,7 +30,7 @@ import os
 import re
 import time
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -97,7 +98,7 @@ SOURCE_NOTE = "内容来自 V2EX 公开 API，版权归原作者所有；摘要�
 
 CATEGORIES = ["AI 与大模型", "开发工具", "编程语言与框架", "开源与项目", "工程实践", "数码与系统", "职业与求职", "资源与优惠", "生活与闲聊", "其他"]
 
-SCORE_PROMPT = """你是技术社区的值班编辑。下面是 V2EX 过去 {hours} 小时的主题列表（JSON 数组）。
+SCORE_PROMPT = """你是技术社区的值班编辑。下面是 V2EX {window} 的主题列表（JSON 数组）。
 请为每个主题判断对技术读者的价值，并输出 JSON 数组，元素顺序与输入一致，每项字段：
 - id: 与输入相同的整数
 - score: 1-5 的整数。5=原创、有实操价值或信息密度高；3=有讨论价值但信息一般；1=闲聊、求助、纯推广
@@ -251,15 +252,15 @@ class V2exClient:
         return f"{stem}_{suffix}.json" if suffix else f"{stem}.json"
 
 
-def collect(client: V2exClient, *, hours: int, nodes: list[str], max_pages: int = MAX_PAGES) -> dict[int, Topic]:
-    """汇总热门榜 + 最新列表 + 关注节点，只保留时间窗内（热门榜除外）的主题。"""
-    since = int(time.time()) - hours * 3600
+def collect(client: V2exClient, *, since: int, until: int, nodes: list[str], max_pages: int = MAX_PAGES) -> dict[int, Topic]:
+    """汇总热门榜 + 最新列表 + 关注节点，只保留 ``[since, until)`` 内的主题。"""
     topics: dict[int, Topic] = {}
 
     def add(raw: dict[str, Any], *, hot: bool = False) -> None:
         if raw.get("deleted") or (raw.get("node") or {}).get("name") in SKIP_NODES:
             return
-        if not hot and int(raw.get("created") or 0) < since:
+        created = int(raw.get("created") or 0)
+        if not since <= created < until:
             return
         topic = Topic.from_api(raw, hot=hot)
         existing = topics.get(topic.id)
@@ -320,13 +321,13 @@ def normalize_category(text: str) -> str:
     return "其他"
 
 
-def summarize(config: ModelConfig, topics: list[Topic], *, hours: int, batch_size: int = 5) -> int:
+def summarize(config: ModelConfig, topics: list[Topic], *, window: str, batch_size: int = 5) -> int:
     """分批让模型打分与摘要，返回成功打分的条数。单批失败只丢该批，不影响整体。"""
     done = 0
     for start in range(0, len(topics), batch_size):
         chunk = topics[start : start + batch_size]
         payload = json.dumps([t.payload() for t in chunk], ensure_ascii=False)
-        prompt = SCORE_PROMPT.format(hours=hours, categories=" / ".join(CATEGORIES), payload=payload)
+        prompt = SCORE_PROMPT.format(window=window, categories=" / ".join(CATEGORIES), payload=payload)
         try:
             items = parse_json_array(chat(config, prompt))
         except Exception as exc:  # noqa: BLE001 - 单批失败降级为无摘要
@@ -373,7 +374,7 @@ def stars(score: int) -> str:
 
 
 def render_markdown(topics: list[Topic], all_topics: list[Topic], overview: list[str], meta: dict[str, Any]) -> str:
-    lines = [f"# V2EX 每日精选 · {meta['date']}", "", f"时间窗 {meta['hours']} 小时　候选 {len(all_topics)} 条　AI 评分 {meta['scored']} 条　精选 {len(topics)} 条　API 请求 {meta['calls']} 次（缓存命中 {meta['cache_hits']}）　{', '.join(f'{k} {v}' for k, v in meta['node_counts'].items())}", ""]
+    lines = [f"# V2EX 每日精选 · {meta['date']}", "", f"时间窗 {meta['window']}　候选 {len(all_topics)} 条　AI 评分 {meta['scored']} 条　精选 {len(topics)} 条　API 请求 {meta['calls']} 次（缓存命中 {meta['cache_hits']}）　{', '.join(f'{k} {v}' for k, v in meta['node_counts'].items())}", ""]
     if overview:
         lines += ["## 今日看点", "", *(f"- {item}" for item in overview), ""]
 
@@ -448,7 +449,7 @@ td a{{color:#1a5fb4;text-decoration:none}}
 @media (prefers-color-scheme:dark){{body{{background:#1b1b1b;color:#e0e0e0}}.card,th,td{{border-color:#3a3a3a}}th{{background:#262626}}.card>a,td a{{color:#7ab0ff}}.sub,.meta,.reason,.foot{{color:#9a9a9a}}}}
 </style></head><body>
 <h1>V2EX 每日精选 · {esc(meta['date'])}</h1>
-<div class="sub">时间窗 {meta['hours']} 小时　候选 {len(all_topics)} 条　AI 评分 {meta['scored']} 条　精选 {len(topics)} 条　API 请求 {meta['calls']} 次（缓存命中 {meta['cache_hits']}）　{esc(nodes)}</div>
+<div class="sub">时间窗 {meta['window']}　候选 {len(all_topics)} 条　AI 评分 {meta['scored']} 条　精选 {len(topics)} 条　API 请求 {meta['calls']} 次（缓存命中 {meta['cache_hits']}）　{esc(nodes)}</div>
 {f'<h3>今日看点</h3><ul>{points}</ul>' if points else ''}
 {''.join(sections)}
 <h3>全部候选（{len(all_topics)}）</h3>
@@ -483,7 +484,8 @@ def write_index(base_dir: Path) -> Path | None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="V2EX 每日精选：抓取主题 + AI 打分摘要，产出静态站点")
-    parser.add_argument("--hours", type=int, default=24, help="时间窗（小时），默认 24")
+    parser.add_argument("--day", default=None, help="数据归属日 YYYY-MM-DD（北京时间整天），默认昨天")
+    parser.add_argument("--hours", type=int, default=None, help="滚动窗口模式的时间窗（小时）；指定后不再按自然日归属")
     parser.add_argument("--top", type=int, default=15, help="最终精选条数，默认 15")
     parser.add_argument("--score-limit", type=int, default=60, help="参与 AI 打分的候选数上限（按热度取），默认 60")
     parser.add_argument("--nodes", default=None, help="只抓这些节点，逗号分隔（默认用内置关注列表）")
@@ -498,15 +500,28 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     nodes = [n.strip() for n in args.nodes.split(",") if n.strip()] if args.nodes else list(NODE_WEIGHTS)
-    today = datetime.now(TZ).strftime("%Y-%m-%d")
+    now_ts = int(time.time())
+    if args.hours is None:
+        # 自然日模式：[目标日 00:00, 次日 00:00)，北京时间无夏令时，整天恒为 86400 秒
+        day = date.fromisoformat(args.day) if args.day else (datetime.now(TZ) - timedelta(days=1)).date()
+        since = int(datetime.combine(day, datetime.min.time(), TZ).timestamp())
+        until = since + 86400
+        report_date = day.isoformat()
+        window = f"{report_date} 全天（北京时间）"
+    else:
+        until = now_ts
+        since = now_ts - args.hours * 3600
+        report_date = datetime.now(TZ).strftime("%Y-%m-%d")
+        window = f"过去 {args.hours} 小时"
+
     site_dir = Path(args.site)
     data_dir = Path(args.data)
-    out_dir = site_dir / today
+    out_dir = site_dir / report_date
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    client = V2exClient(data_dir / "cache" / today, use_cache=not args.no_cache, delay=args.delay)
-    print(f"抓取 V2EX（时间窗 {args.hours}h，节点 {len(nodes)} 个）...", flush=True)
-    pool = collect(client, hours=args.hours, nodes=nodes)
+    client = V2exClient(data_dir / "cache" / report_date, use_cache=not args.no_cache, delay=args.delay)
+    print(f"抓取 V2EX（{window}，节点 {len(nodes)} 个）...", flush=True)
+    pool = collect(client, since=since, until=until, nodes=nodes)
     ranked = sorted(pool.values(), key=lambda t: (-t.heat, -t.created))
     to_score = ranked[: args.score_limit]
     print(f"候选 {len(ranked)} 条，API 请求 {client.calls} 次（缓存命中 {client.cache_hits}），配额余量 {client.remaining if client.remaining is not None else '—'}", flush=True)
@@ -518,7 +533,7 @@ def main() -> int:
         config = ModelConfig.from_env()
         if not config.ready:
             raise SystemExit("缺少模型配置，请设置 MODEL_BASE_URL / MODEL_API_KEY / MODEL_NAME（或加 --no-ai 只抓取）")
-        scored = summarize(config, to_score, hours=args.hours)
+        scored = summarize(config, to_score, window=window)
         print(f"AI 打分完成 {scored}/{len(to_score)} 条", flush=True)
         if scored:
             # 有 AI 评分时按价值筛：低于 MIN_SCORE 的只留在「全部候选」里
@@ -532,7 +547,7 @@ def main() -> int:
         node_counts[topic.node_title] = node_counts.get(topic.node_title, 0) + 1
     top_nodes = dict(sorted(node_counts.items(), key=lambda item: -item[1])[:8])
 
-    meta = {"date": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"), "hours": args.hours, "calls": client.calls, "cache_hits": client.cache_hits, "scored": scored, "node_counts": top_nodes}
+    meta = {"date": report_date, "window": window, "calls": client.calls, "cache_hits": client.cache_hits, "scored": scored, "node_counts": top_nodes}
     (out_dir / "report.md").write_text(render_markdown(selected, ranked, overview, meta), encoding="utf-8")
     (out_dir / "report.html").write_text(render_html(selected, ranked, overview, meta), encoding="utf-8")
     # topics.json 含帖子正文全文，只写本地数据目录，绝不进公开站点

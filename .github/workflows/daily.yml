@@ -2,8 +2,8 @@ name: V2EX Daily Digest
 
 on:
   schedule:
-    # UTC 00:30 = 北京时间 08:30
-    - cron: "30 0 * * *"
+    # UTC 16:10 = 北京时间次日 00:10，汇总刚过去一整天
+    - cron: "10 16 * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
           MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
           MODEL_NAME: ${{ secrets.MODEL_NAME }}
-        run: python generate.py --site site --data data
+        run: python generate.py --day "$(TZ=Asia/Shanghai date -d yesterday +%F)" --site site --data data
       - name: Commit and push site
         run: |
           git config user.name "github-actions[bot]"
