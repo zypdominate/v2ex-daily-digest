@@ -2,11 +2,12 @@
 
 每天定时抓取 V2EX 刚过去一整天（北京时间自然日）的主题，用 AI 打分、分类、摘要，生成纯静态 HTML 站点并托管在 GitHub Pages。
 
+- 在线站点：[zypdominate.github.io/v2ex-daily-digest/site/](https://zypdominate.github.io/v2ex-daily-digest/site/)
 - 公开站点：`site/`（只含 `index.html` + `<日期>/report.html` + `<日期>/report.md`）
 - 本地数据：`data/`（含 `topics.json` 帖子正文全文与 API 缓存，已在 `.gitignore` 中排除）
 - 定时工作流：`.github/workflows/daily.yml`（每天北京时间 00:10 汇总昨天，也可在 Actions 页面手动触发）
 
-## 仅本地运行（不部署 GitHub）
+## 本地运行
 
 不需要 GitHub 仓库、Actions 或 Pages，只要 Python 3.10+ 和一个 OpenAI 兼容的模型接口。
 
