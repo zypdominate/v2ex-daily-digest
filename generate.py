@@ -4,6 +4,7 @@
 
     python generate.py                       # 默认汇总「昨天」整天（北京时间）
     python generate.py --day 2026-12-27      # 指定某一整天
+    python generate.py --catch-up 3          # 补生成最近 3 天内缺失的日报
     python generate.py --no-ai               # 只抓取排序，不调用 AI
     python generate.py --hours 48 --top 25   # 滚动窗口模式（手动探索用）
     python generate.py --site /path/to/site  # 指定站点输出目录
@@ -508,6 +509,7 @@ def write_index(base_dir: Path) -> Path | None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="V2EX 每日精选：抓取主题 + AI 打分摘要，产出静态站点")
     parser.add_argument("--day", default=None, help="数据归属日 YYYY-MM-DD（北京时间整天），默认昨天")
+    parser.add_argument("--catch-up", type=int, metavar="DAYS", default=0, help="自动补生成最近 DAYS 天内缺失的日报（不含今天），默认关闭")
     parser.add_argument("--hours", type=int, default=None, help="滚动窗口模式的时间窗（小时）；指定后不再按自然日归属")
     parser.add_argument("--top", type=int, default=15, help="最终精选条数，默认 15")
     parser.add_argument("--score-limit", type=int, default=60, help="参与 AI 打分的候选数上限（按热度取），默认 60")
@@ -520,26 +522,18 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> int:
-    args = parse_args()
-    load_dotenv()
-    nodes = [n.strip() for n in args.nodes.split(",") if n.strip()] if args.nodes else list(NODE_WEIGHTS)
-    now_ts = int(time.time())
-    if args.hours is None:
-        # 自然日模式：[目标日 00:00, 次日 00:00)，北京时间无夏令时，整天恒为 86400 秒
-        day = date.fromisoformat(args.day) if args.day else (datetime.now(TZ) - timedelta(days=1)).date()
-        since = int(datetime.combine(day, datetime.min.time(), TZ).timestamp())
-        until = since + 86400
-        report_date = day.isoformat()
-        window = f"{report_date} 全天（北京时间）"
-    else:
-        until = now_ts
-        since = now_ts - args.hours * 3600
-        report_date = datetime.now(TZ).strftime("%Y-%m-%d")
-        window = f"过去 {args.hours} 小时"
-
-    site_dir = Path(args.site)
-    data_dir = Path(args.data)
+def generate_report(
+    args: argparse.Namespace,
+    *,
+    nodes: list[str],
+    site_dir: Path,
+    data_dir: Path,
+    since: int,
+    until: int,
+    report_date: str,
+    window: str,
+) -> None:
+    """生成单个日期（或滚动窗口）的报告与索引。"""
     out_dir = site_dir / report_date
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -581,6 +575,53 @@ def main() -> int:
     print(f"报告：{out_dir / 'report.html'}")
     if index:
         print(f"索引：{index}")
+
+
+def main() -> int:
+    args = parse_args()
+    load_dotenv()
+    nodes = [n.strip() for n in args.nodes.split(",") if n.strip()] if args.nodes else list(NODE_WEIGHTS)
+    now_ts = int(time.time())
+    now = datetime.fromtimestamp(now_ts, TZ)
+    site_dir = Path(args.site)
+    data_dir = Path(args.data)
+
+    if args.catch_up:
+        if args.day or args.hours is not None:
+            raise SystemExit("--catch-up 不能与 --day / --hours 同时使用")
+        today = now.date()
+        days = [today - timedelta(days=i) for i in range(args.catch_up, 0, -1)]
+        missing = [d for d in days if not (site_dir / d.isoformat() / "report.html").is_file()]
+        if not missing:
+            print(f"最近 {args.catch_up} 天报告已齐全，无需补跑", flush=True)
+            return 0
+        print(f"待补生成 {len(missing)} 天：{', '.join(d.isoformat() for d in missing)}", flush=True)
+        for day in missing:
+            since = int(datetime.combine(day, datetime.min.time(), TZ).timestamp())
+            generate_report(
+                args, nodes=nodes, site_dir=site_dir, data_dir=data_dir,
+                since=since, until=since + 86400, report_date=day.isoformat(),
+                window=f"{day.isoformat()} 全天（北京时间）",
+            )
+        return 0
+
+    if args.hours is None:
+        # 自然日模式：[目标日 00:00, 次日 00:00)，北京时间无夏令时，整天恒为 86400 秒
+        day = date.fromisoformat(args.day) if args.day else (now - timedelta(days=1)).date()
+        since = int(datetime.combine(day, datetime.min.time(), TZ).timestamp())
+        until = since + 86400
+        report_date = day.isoformat()
+        window = f"{report_date} 全天（北京时间）"
+    else:
+        until = now_ts
+        since = now_ts - args.hours * 3600
+        report_date = now.strftime("%Y-%m-%d")
+        window = f"过去 {args.hours} 小时"
+
+    generate_report(
+        args, nodes=nodes, site_dir=site_dir, data_dir=data_dir,
+        since=since, until=until, report_date=report_date, window=window,
+    )
     return 0
 
 

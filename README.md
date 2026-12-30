@@ -5,7 +5,7 @@
 - 在线站点：[zypdominate.github.io/v2ex-daily-digest/site/](https://zypdominate.github.io/v2ex-daily-digest/site/)
 - 公开站点：`site/`（只含 `index.html` + `<日期>/report.html` + `<日期>/report.md`）
 - 本地数据：`data/`（含 `topics.json` 帖子正文全文与 API 缓存，已在 `.gitignore` 中排除）
-- 定时工作流：`.github/workflows/daily.yml`（每天北京时间 00:10 汇总昨天，也可在 Actions 页面手动触发）
+- 定时工作流：`.github/workflows/daily.yml`（每天北京时间 00:23 汇总昨天，并自动补齐最近 3 天缺失的报告；也可在 Actions 页面手动触发）
 
 ## 本地运行
 
@@ -38,6 +38,7 @@ cp .env.example .env
 ```bash
 python generate.py                          # 默认汇总「昨天」整天（北京时间）
 python generate.py --day 2026-12-27         # 指定某一整天，补跑/重生成
+python generate.py --catch-up 3             # 补生成最近 3 天内缺失的日报
 python generate.py --no-ai                  # 不调用模型，零成本预览抓取结果
 python generate.py --hours 48 --top 25      # 滚动窗口模式（手动探索用）
 python generate.py --nodes python,create    # 只看指定节点

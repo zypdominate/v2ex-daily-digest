@@ -2,8 +2,9 @@ name: V2EX Daily Digest
 
 on:
   schedule:
-    # UTC 16:10 = 北京时间次日 00:10，汇总刚过去一整天
-    - cron: "10 16 * * *"
+    # 避开整点高峰：UTC 16:23 = 北京时间次日 00:23，汇总刚过去一整天
+    # GitHub Actions 定时可能延迟或漏触发，--catch-up 3 会补齐最近 3 天缺失的报告
+    - cron: "23 16 * * *"
   workflow_dispatch:
 
 permissions:
@@ -21,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -31,15 +34,17 @@ jobs:
           MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
           MODEL_NAME: ${{ secrets.MODEL_NAME }}
-        run: python generate.py --day "$(TZ=Asia/Shanghai date -d yesterday +%F)" --site site --data data
+        run: python generate.py --catch-up 3 --site site --data data
       - name: Commit and push site
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase --autostash origin main
           git add site
           if git diff --cached --quiet; then
             echo "No site changes to commit"
             exit 0
           fi
-          git commit -m "docs: V2EX digest $(date +%F)"
+          dates=$(git diff --cached --name-only -- site | sed -n 's|^site/\([0-9-]\{10\}\)/.*|\1|p' | sort -u | paste -sd ' ' -)
+          git commit -m "docs: V2EX digest ${dates:-$(date +%F)}"
           git push

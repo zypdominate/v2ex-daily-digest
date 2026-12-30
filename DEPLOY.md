@@ -41,4 +41,4 @@ git push -u origin main
 
 ## 5. 首次验证
 
-`Actions` → `V2EX Daily Digest` → `Run workflow` 手动跑一次，确认绿色通过、页面能打开。之后每天北京时间 00:10 自动汇总刚过去一整天，本机可以关机。
+`Actions` → `V2EX Daily Digest` → `Run workflow` 手动跑一次，确认绿色通过、页面能打开。之后每天北京时间 00:23 自动汇总刚过去一整天，并补齐最近 3 天缺失的报告（GitHub Actions 定时可能延迟或漏触发），本机可以关机。
